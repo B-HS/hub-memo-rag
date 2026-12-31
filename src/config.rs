@@ -4,11 +4,8 @@ use url::Url;
 
 use crate::{embedder::Prompts, secret::Secret};
 
-const DEFAULT_DIMENSIONS: usize = 1024;
 /// What most servers for embeddings take at once.
 const DEFAULT_BATCH: usize = 32;
-/// The hub stores no longer vectors.
-const MAX_DIMENSIONS: usize = 1024;
 
 #[derive(Debug, thiserror::Error)]
 pub enum ConfigError {
@@ -31,7 +28,6 @@ pub struct Config {
     /// What the server for embeddings calls the model, if that is something else.
     pub served_model: String,
     pub prompts: Prompts,
-    pub dimensions: usize,
     /// How many texts the server for embeddings gets at once.
     pub batch: usize,
 }
@@ -54,8 +50,7 @@ impl Config {
                 question: variable("QUESTION_PREFIX").unwrap_or_default(),
                 passage: variable("PASSAGE_PREFIX").unwrap_or_default(),
             },
-            dimensions: number(&variable, "RAG_DIMENSIONS", DEFAULT_DIMENSIONS, MAX_DIMENSIONS)?,
-            batch: number(&variable, "EMBEDDINGS_BATCH", DEFAULT_BATCH, DEFAULT_BATCH)?,
+            batch: batch(&variable)?,
         })
     }
 }
@@ -98,19 +93,20 @@ fn address(name: &'static str, value: &str, needs_encryption: bool) -> Result<Ur
     Ok(url)
 }
 
-fn number(variable: &impl Fn(&str) -> Option<String>, name: &'static str, default: usize, max: usize) -> Result<usize, ConfigError> {
-    let Some(value) = variable(name) else {
-        return Ok(default);
+fn batch(variable: &impl Fn(&str) -> Option<String>) -> Result<usize, ConfigError> {
+    const NAME: &str = "EMBEDDINGS_BATCH";
+    let Some(value) = variable(NAME) else {
+        return Ok(DEFAULT_BATCH);
     };
     value
         .trim()
         .parse::<NonZero<usize>>()
         .ok()
         .map(NonZero::get)
-        .filter(|number| *number <= max)
+        .filter(|number| *number <= DEFAULT_BATCH)
         .ok_or_else(|| ConfigError::Invalid {
-            name,
-            reason: format!("a number from 1 to {max} is needed"),
+            name: NAME,
+            reason: format!("a number from 1 to {DEFAULT_BATCH} is needed"),
         })
 }
 
@@ -136,7 +132,7 @@ mod tests {
     fn needs_only_a_few_settings() {
         let config = read(&[]).unwrap();
         assert_eq!(config.served_model, "nlpai-lab/KURE-v1");
-        assert_eq!((config.dimensions, config.batch), (1024, 32));
+        assert_eq!(config.batch, 32);
         assert!(config.embeddings_key.is_none());
         assert_eq!(config.prompts, Prompts::default());
         for (name, _) in COMPLETE {
@@ -165,10 +161,9 @@ mod tests {
 
     #[test]
     fn refuses_numbers_that_cannot_work() {
-        for value in ["0", "-1", "many", "1025"] {
-            assert!(read(&[("RAG_DIMENSIONS", value)]).is_err(), "{value}");
+        for value in ["0", "-1", "many", "33"] {
+            assert!(read(&[("EMBEDDINGS_BATCH", value)]).is_err(), "{value}");
         }
-        assert!(read(&[("EMBEDDINGS_BATCH", "33")]).is_err());
     }
 
     #[test]

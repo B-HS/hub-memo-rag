@@ -7,7 +7,7 @@ use url::Url;
 use crate::{
     config::Config,
     secret::Secret,
-    vector::{self, VectorError},
+    vector::{self, DIMENSIONS, VectorError},
 };
 
 /// A server without a graphics card needs some seconds for many long texts.
@@ -54,7 +54,6 @@ pub struct Embedder {
     url: Url,
     key: Option<Secret>,
     model: String,
-    dimensions: usize,
     batch: usize,
 }
 
@@ -82,7 +81,6 @@ impl Embedder {
             url: config.embeddings_url.join("v1/embeddings")?,
             key: config.embeddings_key.clone(),
             model: config.served_model.clone(),
-            dimensions: config.dimensions,
             batch: config.batch,
         })
     }
@@ -117,9 +115,7 @@ impl Embedder {
                 asked: texts.len(),
             });
         }
-        let vectors = data
-            .iter()
-            .map(|Embedding { embedding, .. }| vector::encode(embedding, self.dimensions));
+        let vectors = data.iter().map(|Embedding { embedding, .. }| vector::encode(embedding, DIMENSIONS));
         Ok(vectors.collect::<Result<_, _>>()?)
     }
 }

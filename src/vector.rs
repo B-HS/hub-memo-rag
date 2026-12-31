@@ -1,5 +1,7 @@
 use base64::{Engine, prelude::BASE64_STANDARD};
 
+/// How long the vectors of the hub are. It refuses any others.
+pub const DIMENSIONS: usize = 1024;
 /// The largest number of a byte with a sign. Its negative counterpart has one more, which is left out to keep both sides equal.
 const SCALE: f32 = 127.0;
 

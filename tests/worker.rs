@@ -31,7 +31,7 @@ async fn serve(router: Router) -> String {
     address
 }
 
-/// Answers with a vector of the length of each text, and in the wrong order.
+/// Answers with a vector that tells the length of each text, and in the wrong order.
 async fn embed(State((asked, failures)): State<(Arc<Mutex<Vec<Value>>>, Answers)>, Json(body): Json<Value>) -> (StatusCode, Json<Value>) {
     asked.lock().unwrap().push(body.clone());
     if let Some((status, answer)) = failures.lock().unwrap().pop() {
@@ -42,7 +42,12 @@ async fn embed(State((asked, failures)): State<(Arc<Mutex<Vec<Value>>>, Answers)
         return (StatusCode::PAYLOAD_TOO_LARGE, Json(json!(null)));
     }
     let texts = texts.iter().enumerate();
-    let data = texts.map(|(index, text)| json!({ "index": index, "embedding": [text.as_str().unwrap().chars().count(), 1, 9] }));
+    let data = texts.map(|(index, text)| {
+        let mut embedding = [0; 1500];
+        embedding[..2].copy_from_slice(&[text.as_str().unwrap().chars().count(), 1]);
+        embedding[1024] = 9;
+        json!({ "index": index, "embedding": &embedding[..] })
+    });
     let data: Vec<_> = data.rev().collect();
     (StatusCode::OK, Json(json!({ "data": data })))
 }
@@ -83,7 +88,7 @@ async fn stage(work: Vec<(StatusCode, Value)>, embedding_failures: Vec<(StatusCo
             "RAG_MODEL" => "test/model",
             "EMBEDDINGS_MODEL" => "served",
             "QUESTION_PREFIX" => "q: ",
-            "RAG_DIMENSIONS" | "EMBEDDINGS_BATCH" => "2",
+            "EMBEDDINGS_BATCH" => "2",
             _ => return None,
         };
         Some(value.to_owned())
@@ -124,10 +129,11 @@ async fn answers_questions_before_it_indexes_memos() {
     });
     let mut stage = stage(vec![(StatusCode::OK, work)], Vec::new()).await;
     let results = stage.results(2).await;
-    // [6, 1], shortened to a length of one.
+    // [6, 1, 0, ...], shortened to a length of one. The rest is not sent.
+    let vector = format!("fRUA{}AA==", "A".repeat(1360));
     assert_eq!(
         results[0],
-        json!({ "model": "test/model", "questions": [{ "id": "one", "vector": "fRU=" }] })
+        json!({ "model": "test/model", "questions": [{ "id": "one", "vector": vector }] })
     );
     let chunks = results[1]["chunks"].as_array().unwrap();
     assert!(results[1].get("questions").is_none());

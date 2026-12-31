@@ -52,6 +52,7 @@ impl Worker {
     pub fn new(config: &Config) -> Result<Self, StartError> {
         // A redirect would take the token and the memos to another address.
         let client = Client::builder()
+            .user_agent(concat!(env!("CARGO_PKG_NAME"), "/", env!("CARGO_PKG_VERSION")))
             .connect_timeout(CONNECT_TIMEOUT)
             .redirect(Policy::none())
             .build()?;
