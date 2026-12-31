@@ -15,9 +15,11 @@
         <key>HUB_TOKEN_FILE</key>
         <string>HOME_DIRECTORY/.config/hub-memo-rag/hub_token</string>
         <key>EMBEDDINGS_URL</key>
-        <string>http://127.0.0.1:8080</string>
+        <string>http://127.0.0.1:28080</string>
         <key>RAG_MODEL</key>
         <string>nlpai-lab/KURE-v1</string>
+        <key>NO_COLOR</key>
+        <string>1</string>
     </dict>
     <key>RunAtLoad</key>
     <true/>
