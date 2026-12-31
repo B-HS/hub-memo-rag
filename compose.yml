@@ -1,0 +1,29 @@
+services:
+    rag:
+        build: .
+        restart: unless-stopped
+        depends_on: [embeddings]
+        env_file: .env
+        environment:
+            EMBEDDINGS_URL: http://embeddings:80
+            HUB_TOKEN_FILE: /run/secrets/hub_token
+        secrets: [hub_token]
+        read_only: true
+        cap_drop: [ALL]
+        security_opt: ['no-new-privileges:true']
+        mem_limit: 128m
+
+    # Not reachable from outside, because no port is published.
+    embeddings:
+        image: ghcr.io/huggingface/text-embeddings-inference:cpu-1.10@sha256:65757d88b73e0a897d63716e4069116e90789b3dd7524dab420133f175e3718f
+        restart: unless-stopped
+        command: ['--model-id', '${RAG_MODEL}']
+        volumes: ['models:/data']
+        security_opt: ['no-new-privileges:true']
+
+secrets:
+    hub_token:
+        file: ./secrets/hub_token
+
+volumes:
+    models:
